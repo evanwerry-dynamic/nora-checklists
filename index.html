@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7c4dff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Nora">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Checklists van Nora</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Comic Sans MS", "Segoe UI Rounded", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(180deg, #fdf4ff 0%, #eef4ff 100%);
+    color: #2d1b4e; min-height: 100vh;
+    padding: env(safe-area-inset-top) 14px calc(28px + env(safe-area-inset-bottom));
+    letter-spacing: 0.02em;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 34px; margin: 18px 0 2px; }
+  .date { font-size: 18px; color: #6b5b95; margin: 0 0 14px; }
+  .progress-card {
+    background: #fff; border-radius: 20px; padding: 14px 16px;
+    box-shadow: 0 4px 16px rgba(124,77,255,.14); margin-bottom: 12px;
+  }
+  .progress-row { display: flex; justify-content: space-between; gap: 10px;
+    font-size: 17px; font-weight: 700; flex-wrap: wrap; }
+  .progress-bar { height: 14px; background: #f3e5f5; border-radius: 99px;
+    margin-top: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg,#ab47bc,#7c4dff);
+    border-radius: 99px; transition: width .5s ease; width: 0; }
+  .toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+  .sound-btn {
+    font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+    background: #fff; color: #4a148c; border: 2px solid #e1bee7;
+    border-radius: 99px; padding: 10px 18px; min-height: 48px;
+  }
+  .card {
+    background: #fff; border-radius: 22px; margin-bottom: 14px; overflow: hidden;
+    box-shadow: 0 4px 16px rgba(45,27,78,.10); border: 3px solid transparent;
+  }
+  .card.open { border-color: var(--accent); }
+  .card-head {
+    width: 100%; font: inherit; text-align: left; cursor: pointer; border: 0;
+    background: #f6f0ff;
+    background: color-mix(in srgb, var(--accent) 14%, white);
+    padding: 16px; display: flex; gap: 14px; align-items: flex-start;
+    min-height: 72px;
+  }
+  .card-icon {
+    flex: 0 0 auto; width: 54px; height: 54px; border-radius: 50%;
+    background: var(--accent); display: flex; align-items: center;
+    justify-content: center; font-size: 27px;
+  }
+  .card-titles { flex: 1 1 auto; min-width: 0; }
+  .card-title { font-size: 22px; font-weight: 800; line-height: 1.25;
+    color: var(--accent); margin: 0; }
+  .card-sub { font-size: 16px; line-height: 1.45; color: #5e5480; margin: 4px 0 0; }
+  .chevron { flex: 0 0 auto; font-size: 24px; color: var(--accent);
+    transition: transform .25s ease; padding-top: 10px; }
+  .card.open .chevron { transform: rotate(180deg); }
+  .status {
+    display: inline-block; margin-top: 10px; font-size: 15px; font-weight: 800;
+    border-radius: 99px; padding: 6px 14px; line-height: 1.35;
+  }
+  .status.ontime { background: #e0f2e4; color: #1b6b32; }
+  .status.late { background: #fff3d6; color: #8a5a00; }
+  .status.busy { background: #e3ecff; color: #274b9f; }
+  .status.todo { background: #f0eaf8; color: #5e5480; }
+  .status.past { background: #fff3d6; color: #8a5a00; }
+  .card-body { display: none; padding: 6px 16px 18px; }
+  .card.open .card-body { display: block; }
+  .section-title { font-size: 19px; font-weight: 800; margin: 16px 0 4px; }
+  .section-meta { font-size: 15px; color: #6b5b95; margin: 0 0 10px; }
+  .item {
+    display: flex; gap: 14px; align-items: flex-start; width: 100%;
+    font: inherit; text-align: left; cursor: pointer; border: 0;
+    background: #fdf4ff; border-radius: 16px; padding: 14px;
+    margin-bottom: 10px; min-height: 64px;
+  }
+  .item .box {
+    flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px;
+    border: 3px solid var(--accent); background: #fff; font-size: 22px;
+    display: flex; align-items: center; justify-content: center; color: #fff;
+  }
+  .item.checked .box { background: var(--accent); }
+  .item-text { font-size: 18px; font-weight: 700; line-height: 1.4; }
+  .item.checked .item-text { text-decoration: line-through; opacity: .65; }
+  .item-hint { font-size: 15px; color: #6b5b95; line-height: 1.45; margin-top: 2px; }
+  .klaar-btn {
+    width: 100%; font: inherit; font-size: 21px; font-weight: 900; cursor: pointer;
+    border: 0; border-radius: 18px; padding: 16px; min-height: 62px; margin-top: 4px;
+    background: linear-gradient(90deg, #ab47bc, #7c4dff); color: #fff;
+    box-shadow: 0 6px 18px rgba(124,77,255,.35);
+  }
+  .klaar-btn:disabled { background: #d9cfee; box-shadow: none; cursor: default; }
+  .klaar-hint { text-align: center; font-size: 15px; color: #6b5b95; margin: 8px 0 0; }
+  .done-note { text-align: center; font-size: 17px; font-weight: 800;
+    color: #1b6b32; margin: 10px 0 0; }
+  .done-note.late { color: #8a5a00; }
+  .parent-link {
+    display: block; margin: 22px auto 0; font: inherit; font-size: 15px;
+    background: none; border: 0; color: #8b7bb8; cursor: pointer;
+    padding: 12px 18px; min-height: 48px; text-decoration: underline;
+  }
+  .loading, .error-box { text-align: center; font-size: 19px; padding: 40px 16px;
+    line-height: 1.6; }
+  /* Celebration overlay: scrollable, button always visible */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    background: rgba(45,27,78,.55); padding: 14px;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+  .overlay.show { display: flex; align-items: center; justify-content: center; }
+  .sheet {
+    background: #fff; border-radius: 26px; width: 100%; max-width: 480px;
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px - env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,.35); text-align: center;
+  }
+  .sheet-scroll { overflow-y: auto; padding: 26px 22px 10px; }
+  .sheet-foot { padding: 12px 22px calc(18px + env(safe-area-inset-bottom));
+    background: #fff; border-top: 2px solid #f3e5f5; }
+  .celebrate-emoji { font-size: 72px; line-height: 1.1; animation: bounce 1s ease infinite alternate; }
+  @keyframes bounce { from { transform: translateY(0) rotate(-3deg);} to { transform: translateY(-12px) rotate(3deg);} }
+  .sheet h2 { font-size: 30px; margin: 10px 0 4px; color: #4a148c; }
+  .sheet .when { font-size: 17px; color: #6b5b95; margin: 0 0 14px; }
+  .joke-box { background: #fdf4ff; border-radius: 18px; padding: 16px;
+    font-size: 18px; line-height: 1.6; text-align: left; }
+  .joke-box .label { font-size: 13px; font-weight: 900; letter-spacing: .08em;
+    color: #ab47bc; margin-bottom: 6px; }
+  .big-btn {
+    width: 100%; font: inherit; font-size: 21px; font-weight: 900; cursor: pointer;
+    border: 0; border-radius: 18px; padding: 16px; min-height: 62px;
+    background: linear-gradient(90deg,#ab47bc,#7c4dff); color: #fff;
+  }
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+  .confetti span { position: absolute; top: -20px; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+  /* Parent mode */
+  .pin-input { font: inherit; font-size: 26px; text-align: center; letter-spacing: .3em;
+    width: 100%; padding: 14px; border: 3px solid #e1bee7; border-radius: 16px; margin: 12px 0; }
+  .editor { text-align: left; }
+  .editor h3 { color: #4a148c; margin: 20px 0 6px; font-size: 19px; }
+  .editor h4 { margin: 14px 0 6px; font-size: 16px; color: #5e5480; }
+  .editor input[type="text"], .editor input[type="time"] {
+    font: inherit; font-size: 16px; padding: 10px; border: 2px solid #e1bee7;
+    border-radius: 12px; width: 100%; margin-bottom: 8px; background: #fff; color: #2d1b4e;
+  }
+  .editor .row { display: flex; gap: 8px; align-items: flex-start; }
+  .editor .row input { flex: 1; }
+  .small-btn { font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+    border: 2px solid #e1bee7; background: #fdf4ff; color: #4a148c;
+    border-radius: 12px; padding: 10px 14px; min-height: 46px; }
+  .deadline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .deadline-grid label { font-size: 14px; color: #5e5480; display: block; }
+  .msg { font-size: 16px; line-height: 1.5; margin: 10px 0; }
+  .msg.err { color: #8a5a00; }
+  .install-btn { display:none; width:100%; font:inherit; font-size:19px; font-weight:900;
+    cursor:pointer; border:0; border-radius:18px; padding:15px; min-height:58px;
+    margin-bottom:12px; background:linear-gradient(90deg,#ab47bc,#7c4dff); color:#fff;
+    box-shadow:0 6px 18px rgba(124,77,255,.35); }
+  .install-btn.show { display:block; }
+  .setup-card { background:#fff; border-radius:22px; padding:22px;
+    box-shadow:0 4px 16px rgba(45,27,78,.10); font-size:17px; line-height:1.6; }
+  .setup-card input { font:inherit; font-size:15px; width:100%; padding:13px;
+    border:3px solid #e1bee7; border-radius:14px; margin:10px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hoi Nora! 👋</h1>
+  <p class="date" id="dateLabel">Even laden…</p>
+  <div class="progress-card" id="progressCard" hidden>
+    <div class="progress-row">
+      <span id="progressText"></span>
+      <span id="progressLists"></span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+  <button class="install-btn" id="installBtn" type="button">📲 Installeer de app op deze telefoon</button>
+  <div class="toolbar">
+    <button class="sound-btn" id="soundBtn" type="button">🔊 Feestmuziek: aan</button>
+  </div>
+  <main id="lists"><div class="loading">Je checklists worden geladen… 🌈</div></main>
+  <button class="parent-link" id="parentBtn" type="button">Oudermodus</button>
+</div>
+
+<div class="overlay" id="celebrateOverlay" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="sheet-scroll">
+      <div class="celebrate-emoji" id="celebrateEmoji">🎉</div>
+      <h2 id="celebrateTitle">Goed gedaan, Nora!</h2>
+      <p class="when" id="celebrateWhen"></p>
+      <div class="joke-box">
+        <div class="label" id="jokeLabel">GRAPJE VOOR JOU</div>
+        <div id="jokeText"></div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="big-btn" id="celebrateClose" type="button">Leuk! 🎈</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="parentOverlay" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="sheet-scroll">
+      <h2>Oudermodus</h2>
+      <div id="parentContent"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="big-btn" id="parentClose" type="button">Sluiten</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Backend: existing Apps Script web app (URL is not secret; token is).
+var API_URL = "https://script.google.com/macros/s/AKfycbxDjDevKXjd6ZhHKoiczYZg8ibeN_clkphoBzrTh-nAFAXCVf_M0j_rDtweIxzsW0aI/exec";
+var TOKEN_KEY = "noraChecklistToken";
+var TOKEN = null;
+(function initToken() {
+  var params = new URLSearchParams(location.search);
+  var t = params.get("t");
+  if (t) {
+    try { localStorage.setItem(TOKEN_KEY, t); } catch (e) {}
+    params.delete("t");
+    var qs = params.toString();
+    history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    TOKEN = t;
+  } else {
+    try { TOKEN = localStorage.getItem(TOKEN_KEY); } catch (e) { TOKEN = null; }
+  }
+})();
+var state = null;
+var openCards = {}; // all closed on open
+var soundOn = true;
+var parentPin = null;
+
+var JOKES = [
+  "Waarom kan een fiets niet zelf staan? Omdat hij te moe is van het trappen! 🚲",
+  "Wat zegt een nul tegen een acht? Mooie riem heb je! 😄",
+  "Waarom neemt een duiker altijd een handdoek mee? Om droog te blijven lachen! 🏊",
+  "Wat is het lievelingseten van een computer? Chips! 💻",
+  "Waarom was het boek zo verdrietig? Het had te veel problemen om op te lossen. 📚",
+  "Wat doet een koe op vakantie? Lekker grazen en niks doen! 🐄",
+  "Waarom kan een ei geen grap vertellen? Het barst altijd van het lachen! 🥚",
+  "Wat zegt de ene muur tegen de andere? Tot ziens op de hoek! 🧱"
+];
+var KIND_WORDS = [
+  "Je bent sterker dan je denkt. Kijk eens wat je vandaag allemaal hebt gedaan! 💪",
+  "Elke kleine stap telt. En jij zet ze allemaal! 🌟",
+  "Foutjes maken mag. Doorzetten maakt je groots. 🌱",
+  "Jij kunt moeilijke dingen. Dat heb je net weer bewezen! 🏆",
+  "Wees trots op jezelf. Wij zijn het ook! ❤️",
+  "Rustig aan, stap voor stap. Zo kom je overal. 🐢",
+  "Je hoofd is opgeruimd en je hart is blij. Mooi gedaan! 🌈"
+];
+var CELEBRATE_EMOJI = ["🎉", "⭐", "🎈", "🏆", "🌈", "🦄", "🚀"];
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+var jsonpSeq = 0;
+function run(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    if (!TOKEN) { reject(new Error("Geen toegang. Vraag papa of mama om de link.")); return; }
+    var cb = "__noraCb" + (++jsonpSeq) + "_" + Date.now();
+    var script = document.createElement("script");
+    var timer = setTimeout(function () { cleanup(); reject(new Error("Geen verbinding. Controleer internet en probeer opnieuw.")); }, 30000);
+    function cleanup() {
+      clearTimeout(timer);
+      delete window[cb];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+    window[cb] = function (data) {
+      cleanup();
+      if (data && data.ok) resolve(data.result);
+      else reject(new Error((data && data.error) || "Er ging iets mis."));
+    };
+    script.onerror = function () { cleanup(); reject(new Error("Geen verbinding. Controleer internet en probeer opnieuw.")); };
+    script.src = API_URL + "?action=api&fn=" + encodeURIComponent(fn) +
+      "&t=" + encodeURIComponent(TOKEN) +
+      "&payload=" + encodeURIComponent(JSON.stringify(args)) +
+      "&callback=" + cb;
+    document.head.appendChild(script);
+  });
+}
+
+function showSetup() {
+  document.getElementById("dateLabel").textContent = "Eerste keer instellen";
+  document.getElementById("lists").innerHTML =
+    '<div class="setup-card"><div style="font-size:48px;text-align:center">🔑</div>' +
+    '<p><strong>Hoi! Alleen nog even instellen.</strong></p>' +
+    '<p>Vraag papa of mama om Nora\'s geheime link. Plak die link hieronder ' +
+    '(of alleen de lange code uit de link) en tik op Start.</p>' +
+    '<input id="setupInput" type="text" autocomplete="off" autocapitalize="none" ' +
+    'placeholder="Plak hier de link of code…">' +
+    '<p class="msg err" id="setupMsg"></p>' +
+    '<button class="big-btn" id="setupGo" type="button">Start 🚀</button></div>';
+  document.getElementById("setupGo").addEventListener("click", function () {
+    var v = document.getElementById("setupInput").value.trim();
+    var m = v.match(/[?&]t=([A-Za-z0-9_-]+)/);
+    var token = m ? m[1] : v;
+    if (!/^[A-Za-z0-9_-]{16,}$/.test(token)) {
+      document.getElementById("setupMsg").textContent =
+        "Dat ziet er niet uit als de juiste link. Probeer het nog eens.";
+      return;
+    }
+    TOKEN = token;
+    try { localStorage.setItem(TOKEN_KEY, token); } catch (e) {}
+    load();
+  });
+}
+
+function sectionStatus(sec) {
+  if (sec.completedAt) {
+    return sec.completedLate
+      ? { cls: "late", text: "✓ Klaar om " + sec.completedAt + " · toch gelukt! 🎉" }
+      : { cls: "ontime", text: "✓ Klaar om " + sec.completedAt + " · op tijd" };
+  }
+  if (sec.doneCount > 0) {
+    return { cls: "busy", text: "Bezig · " + sec.doneCount + " van " + sec.totalCount + " taken gedaan" };
+  }
+  if (sec.deadlinePassed) {
+    return { cls: "past", text: "Deadline voorbij · nog niet klaar — dat is oké, rustig afmaken kan nog 💛" };
+  }
+  return { cls: "todo", text: "Nog niet begonnen" };
+}
+
+function listStatus(list) {
+  // Worst/most relevant section status for the closed header.
+  var secs = list.sections;
+  var allDone = secs.every(function (s) { return !!s.completedAt; });
+  if (allDone) {
+    var anyLate = secs.some(function (s) { return s.completedLate; });
+    var last = secs.map(function (s) { return s.completedAt; }).sort().pop();
+    return anyLate
+      ? { cls: "late", text: "✓ Klaar om " + last + " · toch gelukt! 🎉" }
+      : { cls: "ontime", text: "✓ Klaar om " + last + " · op tijd" };
+  }
+  var done = secs.reduce(function (n, s) { return n + s.doneCount; }, 0);
+  var total = secs.reduce(function (n, s) { return n + s.totalCount; }, 0);
+  var past = secs.some(function (s) { return s.deadlinePassed && !s.completedAt; });
+  if (done > 0) return { cls: "busy", text: "Bezig · " + done + " van " + total + " taken gedaan" };
+  if (past) return { cls: "past", text: "Deadline voorbij · nog niet klaar — dat is oké 💛" };
+  return { cls: "todo", text: "Nog niet begonnen" };
+}
+
+function render() {
+  document.getElementById("dateLabel").textContent = state.todayLabel;
+  var visible = state.lists.filter(function (l) { return l.applicableToday; });
+  var totalDone = 0, totalItems = 0, listsDone = 0;
+  visible.forEach(function (list) {
+    var allDone = true;
+    list.sections.forEach(function (sec) {
+      totalDone += sec.completedAt ? sec.totalCount : sec.doneCount;
+      totalItems += sec.totalCount;
+      if (!sec.completedAt) allDone = false;
+    });
+    if (allDone) listsDone++;
+  });
+  var pc = document.getElementById("progressCard");
+  pc.hidden = false;
+  document.getElementById("progressText").textContent =
+    totalDone + " van de " + totalItems + " taken gedaan";
+  document.getElementById("progressLists").textContent =
+    "⭐ " + listsDone + "/" + visible.length + " lijsten klaar";
+  document.getElementById("progressFill").style.width =
+    (totalItems ? Math.round(100 * totalDone / totalItems) : 0) + "%";
+
+  var html = "";
+  visible.forEach(function (list) {
+    var st = listStatus(list);
+    var open = !!openCards[list.id];
+    html += '<section class="card' + (open ? " open" : "") + '" style="--accent:' + esc(list.color) + '">';
+    html += '<button class="card-head" type="button" data-toggle-card="' + esc(list.id) +
+      '" aria-expanded="' + open + '">';
+    html += '<span class="card-icon">' + esc(list.icon) + "</span>";
+    html += '<span class="card-titles"><span class="card-title">' + esc(list.title) + "</span>";
+    if (list.subtitle) html += '<span class="card-sub" style="display:block">' + esc(list.subtitle) + "</span>";
+    html += '<span class="status ' + st.cls + '">' + esc(st.text) + "</span>";
+    html += '</span><span class="chevron">▾</span></button>';
+    html += '<div class="card-body">';
+    list.sections.forEach(function (sec) {
+      var sst = sectionStatus(sec);
+      html += '<h3 class="section-title">' + esc(sec.title) + "</h3>";
+      var meta = [];
+      if (sec.deadlineToday) meta.push("Deadline: " + sec.deadlineToday);
+      if (sec.period === "week") meta.push("Deze week");
+      if (sec.period === "repeat" && sec.completionsToday) {
+        meta.push("Vandaag al " + sec.completionsToday + "× gedaan ⭐");
+      }
+      if (meta.length) html += '<p class="section-meta">' + esc(meta.join(" · ")) + "</p>";
+      sec.items.forEach(function (item, idx) {
+        html += '<button class="item' + (item.checked ? " checked" : "") + '" type="button" ' +
+          'data-toggle-item="' + esc(sec.id) + "|" + esc(item.id) + "|" + (item.checked ? "0" : "1") + '">';
+        html += '<span class="box">' + (item.checked ? "✓" : "") + "</span>";
+        html += '<span><span class="item-text">' + (idx + 1) + ". " + esc(item.text) + "</span>";
+        if (item.hint) html += '<span class="item-hint" style="display:block">' + esc(item.hint) + "</span>";
+        html += "</span></button>";
+      });
+      if (sec.completedAt && sec.period !== "repeat") {
+        html += '<p class="done-note' + (sec.completedLate ? " late" : "") + '">' +
+          esc(sst.text) + "</p>";
+      } else {
+        var allChecked = sec.doneCount === sec.totalCount && sec.totalCount > 0;
+        html += '<button class="klaar-btn" type="button" data-confirm="' + esc(sec.id) + '"' +
+          (allChecked ? "" : " disabled") + ">Klaar! 🎉</button>";
+        if (!allChecked) {
+          html += '<p class="klaar-hint">Vink eerst alle taken af. Je kunt het!</p>';
+        }
+      }
+    });
+    html += "</div></section>";
+  });
+  if (!visible.length) {
+    html = '<div class="loading">Vandaag zijn er geen lijsten. Geniet van je dag! 🌞</div>';
+  }
+  document.getElementById("lists").innerHTML = html;
+}
+
+function load() {
+  run("getState").then(function (s) { state = s; render(); })
+    .catch(function (err) {
+      document.getElementById("lists").innerHTML =
+        '<div class="error-box">Oeps, laden lukte niet. 😕<br>' +
+        esc(err && err.message ? err.message : err) +
+        '<br><br>Vraag papa of mama om hulp.</div>';
+    });
+}
+
+document.getElementById("lists").addEventListener("click", function (ev) {
+  var head = ev.target.closest("[data-toggle-card]");
+  if (head) {
+    var id = head.getAttribute("data-toggle-card");
+    openCards[id] = !openCards[id];
+    render();
+    return;
+  }
+  var itemBtn = ev.target.closest("[data-toggle-item]");
+  if (itemBtn) {
+    var parts = itemBtn.getAttribute("data-toggle-item").split("|");
+    itemBtn.disabled = true;
+    run("toggleItem", parts[0], parts[1], parts[2] === "1")
+      .then(function (s) { state = s; render(); })
+      .catch(function () { load(); });
+    return;
+  }
+  var klaar = ev.target.closest("[data-confirm]");
+  if (klaar && !klaar.disabled) {
+    klaar.disabled = true;
+    klaar.textContent = "Even bewaren…";
+    run("confirmSection", klaar.getAttribute("data-confirm"))
+      .then(function (res) {
+        state = res.state; render();
+        celebrate(res.completion, res.calm);
+      })
+      .catch(function (err) {
+        alert(err && err.message ? err.message : "Er ging iets mis. Probeer het nog eens.");
+        load();
+      });
+  }
+});
+
+document.getElementById("soundBtn").addEventListener("click", function () {
+  soundOn = !soundOn;
+  this.textContent = soundOn ? "🔊 Feestmuziek: aan" : "🔇 Feestmuziek: uit";
+  if (!soundOn) stopMusic();
+});
+
+// ---------- Celebration ----------
+function celebrate(completion, calm) {
+  document.getElementById("celebrateEmoji").textContent = calm ? "🌙" : pick(CELEBRATE_EMOJI);
+  document.getElementById("celebrateTitle").textContent = calm
+    ? "Slaap lekker, Nora! 🌙"
+    : pick(["Goed gedaan, Nora!", "Wauw, knap hoor!", "Superster! ⭐", "Helemaal gelukt!"]);
+  var when = "Klaar om " + completion.time;
+  if (completion.late) when += " · toch gelukt! 🎉";
+  else if (completion.deadline) when += " · op tijd";
+  document.getElementById("celebrateWhen").textContent = when;
+  var joke = Math.random() < 0.5;
+  document.getElementById("jokeLabel").textContent = joke ? "GRAPJE VOOR JOU" : "MOOIE WOORDEN VOOR JOU";
+  document.getElementById("jokeText").textContent = joke ? pick(JOKES) : pick(KIND_WORDS);
+  document.getElementById("celebrateOverlay").classList.add("show");
+  if (!calm) confetti();
+  if (soundOn) playMusic(calm);
+}
+document.getElementById("celebrateClose").addEventListener("click", function () {
+  document.getElementById("celebrateOverlay").classList.remove("show");
+  stopMusic();
+});
+
+function confetti() {
+  var box = document.createElement("div");
+  box.className = "confetti";
+  var chars = ["🎉", "⭐", "🎈", "💜", "🌈", "✨"];
+  for (var i = 0; i < 36; i++) {
+    var s = document.createElement("span");
+    s.textContent = pick(chars);
+    s.style.left = Math.random() * 100 + "vw";
+    s.style.fontSize = 18 + Math.random() * 22 + "px";
+    s.style.animationDuration = 2.2 + Math.random() * 2 + "s";
+    s.style.animationDelay = Math.random() * 0.6 + "s";
+    box.appendChild(s);
+  }
+  document.body.appendChild(box);
+  setTimeout(function () { box.remove(); }, 5500);
+}
+
+// ---------- WebAudio party music (generated, no copyrighted songs) ----------
+var audioCtx = null, musicNodes = [];
+function stopMusic() {
+  musicNodes.forEach(function (n) { try { n.stop(); } catch (e) {} });
+  musicNodes = [];
+}
+function note(freq, start, dur, type, vol) {
+  var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = type; osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(vol, start + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(start); osc.stop(start + dur + 0.05);
+  musicNodes.push(osc);
+}
+function drum(start, kind) {
+  if (kind === "kick") {
+    var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.frequency.setValueAtTime(150, start);
+    osc.frequency.exponentialRampToValueAtTime(50, start + 0.12);
+    gain.gain.setValueAtTime(0.5, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.15);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(start); osc.stop(start + 0.2); musicNodes.push(osc);
+  } else {
+    var len = audioCtx.sampleRate * 0.05;
+    var buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = audioCtx.createBufferSource(); src.buffer = buffer;
+    var filter = audioCtx.createBiquadFilter();
+    filter.type = "highpass"; filter.frequency.value = kind === "hat" ? 7000 : 1500;
+    var gain2 = audioCtx.createGain();
+    gain2.gain.value = kind === "hat" ? 0.12 : 0.25;
+    src.connect(filter); filter.connect(gain2); gain2.connect(audioCtx.destination);
+    src.start(start); musicNodes.push(src);
+  }
+}
+// Chord progressions (Hz) + hook melodies per style, kid-friendly pop.
+var STYLES = [
+  { name: "pop", bpm: 116, chords: [[261.6,329.6,392],[392,493.9,587.3],[440,523.3,659.3],[349.2,440,523.3]],
+    bass: [130.8,196,220,174.6], hook: [523.3,587.3,659.3,587.3,784,659.3,587.3,523.3] },
+  { name: "dans", bpm: 124, chords: [[293.7,370,440],[440,554.4,659.3],[493.9,587.3,740],[392,493.9,587.3]],
+    bass: [146.8,220,246.9,196], hook: [587.3,740,880,740,659.3,587.3,740,587.3] },
+  { name: "huppel", bpm: 108, chords: [[329.6,415.3,493.9],[440,554.4,659.3],[493.9,622.3,740],[415.3,523.3,622.3]],
+    bass: [164.8,220,246.9,207.7], hook: [659.3,659.3,740,880,740,659.3,554.4,659.3] },
+  { name: "feest", bpm: 120, chords: [[349.2,440,523.3],[523.3,659.3,784],[587.3,740,880],[466.2,587.3,698.5]],
+    bass: [174.6,261.6,293.7,233.1], hook: [698.5,880,698.5,587.3,698.5,880,1046.5,880] }
+];
+function playMusic(calm) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    stopMusic();
+    var t0 = audioCtx.currentTime + 0.05;
+    if (calm) {
+      // Gentle bedtime arpeggio, no drums.
+      var soft = [523.3, 659.3, 784, 659.3, 587.3, 740, 880, 740, 523.3, 659.3, 784, 1046.5];
+      soft.forEach(function (f, i) { note(f, t0 + i * 0.42, 0.7, "sine", 0.12); });
+      return;
+    }
+    var style = pick(STYLES);
+    var beat = 60 / style.bpm, bar = beat * 4, bars = 6; // ~12-14 seconds
+    for (var b = 0; b < bars; b++) {
+      var chord = style.chords[b % 4], bassF = style.bass[b % 4], barStart = t0 + b * bar;
+      for (var beatIdx = 0; beatIdx < 4; beatIdx++) {
+        drum(barStart + beatIdx * beat, "kick");
+        drum(barStart + beatIdx * beat + beat / 2, "hat");
+        if (beatIdx % 2 === 1) drum(barStart + beatIdx * beat, "snare");
+        note(bassF, barStart + beatIdx * beat, beat * 0.9, "triangle", 0.22);
+      }
+      chord.forEach(function (f) { note(f, barStart, bar * 0.95, "sawtooth", 0.045); });
+      for (var h = 0; h < 4; h++) {
+        var hookNote = style.hook[(b * 4 + h) % style.hook.length];
+        note(hookNote, barStart + h * beat, beat * 0.92, "square", 0.09);
+      }
+    }
+  } catch (e) { /* music is a bonus; never break the celebration */ }
+}
+
+// ---------- Oudermodus ----------
+var parentOverlay = document.getElementById("parentOverlay");
+var parentContent = document.getElementById("parentContent");
+document.getElementById("parentBtn").addEventListener("click", function () {
+  parentOverlay.classList.add("show");
+  if (parentPin) renderEditor();
+  else renderPinGate();
+});
+document.getElementById("parentClose").addEventListener("click", function () {
+  parentOverlay.classList.remove("show");
+});
+
+function renderPinGate() {
+  var pinSet = state && state.pinSet;
+  parentContent.innerHTML =
+    '<p class="msg">' + (pinSet
+      ? "Alleen voor papa en mama. Vul de pincode in."
+      : "Nog geen pincode ingesteld. Kies een pincode van 4 tot 8 cijfers. Alleen papa en mama mogen dit weten!") +
+    '</p><input class="pin-input" id="pinInput" type="password" inputmode="numeric" ' +
+    'autocomplete="off" placeholder="••••">' +
+    '<p class="msg err" id="pinMsg"></p>' +
+    '<button class="big-btn" id="pinGo" type="button">' +
+    (pinSet ? "Open oudermodus" : "Pincode instellen") + "</button>";
+  document.getElementById("pinGo").addEventListener("click", function () {
+    var pin = document.getElementById("pinInput").value.trim();
+    var msg = document.getElementById("pinMsg");
+    if (!pinSet) {
+      run("setPin", pin, null).then(function () {
+        parentPin = pin; if (state) state.pinSet = true; renderEditor();
+      }).catch(function (err) { msg.textContent = err.message || err; });
+    } else {
+      run("verifyPin", pin).then(function (ok) {
+        if (ok) { parentPin = pin; renderEditor(); }
+        else msg.textContent = "Pincode klopt niet. Probeer het nog eens.";
+      }).catch(function (err) { msg.textContent = err.message || err; });
+    }
+  });
+}
+
+function renderEditor() {
+  var html = '<div class="editor"><p class="msg">Pas taken en deadlines aan. ' +
+    'Nora ziet deze knoppen niet. Vergeet niet op te slaan!</p>';
+  state.lists.forEach(function (list) {
+    html += "<h3>" + esc(list.icon) + " " + esc(list.title) + "</h3>";
+    list.sections.forEach(function (sec) {
+      html += "<h4>" + esc(sec.title) + "</h4>";
+      if (sec.deadlinesByDay) {
+        var dayNames = { 1: "Maandag", 2: "Dinsdag", 3: "Woensdag", 4: "Donderdag", 5: "Vrijdag" };
+        html += '<div class="deadline-grid">';
+        [1, 2, 3, 4, 5].forEach(function (d) {
+          html += "<label>" + dayNames[d] + " deadline" +
+            '<input type="time" data-deadline-day="' + esc(sec.id) + "|" + d +
+            '" value="' + esc(sec.deadlinesByDay[d] || sec.deadlinesByDay[String(d)] || "") + '"></label>';
+        });
+        html += "</div>";
+      } else if (sec.deadline) {
+        html += '<label style="font-size:14px;color:#5e5480">Deadline' +
+          '<input type="time" data-deadline="' + esc(sec.id) + '" value="' + esc(sec.deadline) + '"></label>';
+      }
+      sec.items.forEach(function (item) {
+        html += '<div class="row"><input type="text" data-item="' + esc(sec.id) + "|" + esc(item.id) +
+          '" value="' + esc(item.text) + '">' +
+          '<button class="small-btn" type="button" data-del-item="' + esc(sec.id) + "|" + esc(item.id) +
+          '">Weg</button></div>';
+      });
+      html += '<button class="small-btn" type="button" data-add-item="' + esc(sec.id) +
+        '">+ Taak erbij</button>';
+    });
+  });
+  html += '<p class="msg err" id="editorMsg"></p>' +
+    '<button class="big-btn" id="editorSave" type="button">Opslaan</button>' +
+    '<p style="text-align:center;margin-top:14px">' +
+    '<button class="small-btn" id="editorReset" type="button">Terug naar standaard lijsten</button></p></div>';
+  parentContent.innerHTML = html;
+
+  parentContent.querySelectorAll("[data-del-item]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      btn.closest(".row").remove();
+    });
+  });
+  parentContent.querySelectorAll("[data-add-item]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var secId = btn.getAttribute("data-add-item");
+      var row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = '<input type="text" data-item="' + secId + "|nieuw-" + Date.now() +
+        '" placeholder="Nieuwe taak…">' +
+        '<button class="small-btn" type="button">Weg</button>';
+      row.querySelector("button").addEventListener("click", function () { row.remove(); });
+      btn.parentNode.insertBefore(row, btn);
+      row.querySelector("input").focus();
+    });
+  });
+  document.getElementById("editorSave").addEventListener("click", saveEditor);
+  document.getElementById("editorReset").addEventListener("click", function () {
+    if (!confirm("Alle aanpassingen weg en terug naar de standaard lijsten?")) return;
+    run("resetConfig", parentPin).then(function (s) {
+      state = s; render(); renderEditor();
+      document.getElementById("editorMsg").textContent = "Standaard lijsten teruggezet.";
+    }).catch(function (err) {
+      document.getElementById("editorMsg").textContent = err.message || err;
+    });
+  });
+}
+
+function saveEditor() {
+  // Rebuild config from current state + editor field values.
+  var config = JSON.parse(JSON.stringify({ lists: state.lists }));
+  config.lists.forEach(function (list) {
+    list.sections.forEach(function (sec) {
+      var inputs = parentContent.querySelectorAll('[data-item^="' + sec.id + '|"]');
+      var hints = {};
+      sec.items.forEach(function (i) { hints[i.id] = i.hint; });
+      sec.items = Array.prototype.map.call(inputs, function (input) {
+        var itemId = input.getAttribute("data-item").split("|")[1];
+        return { id: itemId, text: input.value, hint: hints[itemId] || "" };
+      }).filter(function (i) { return i.text.trim(); });
+      var dl = parentContent.querySelector('[data-deadline="' + sec.id + '"]');
+      if (dl && dl.value) sec.deadline = dl.value;
+      if (sec.deadlinesByDay) {
+        [1, 2, 3, 4, 5].forEach(function (d) {
+          var el = parentContent.querySelector(
+            '[data-deadline-day="' + sec.id + "|" + d + '"]');
+          if (el && el.value) sec.deadlinesByDay[d] = el.value;
+        });
+      }
+    });
+  });
+  var msg = document.getElementById("editorMsg");
+  msg.textContent = "Opslaan…";
+  run("saveConfig", parentPin, { lists: config.lists.map(function (l) {
+    return { id: l.id, title: l.title, subtitle: l.subtitle, sections: l.sections.map(function (s) {
+      return { id: s.id, title: s.title, items: s.items, deadline: s.deadline,
+               deadlinesByDay: s.deadlinesByDay };
+    }) };
+  }) }).then(function (s) {
+    state = s; render(); renderEditor();
+    document.getElementById("editorMsg").textContent = "Opgeslagen! ✓";
+  }).catch(function (err) {
+    msg.textContent = err.message || err;
+  });
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
+var deferredInstall = null;
+window.addEventListener("beforeinstallprompt", function (ev) {
+  ev.preventDefault();
+  deferredInstall = ev;
+  document.getElementById("installBtn").classList.add("show");
+});
+document.getElementById("installBtn").addEventListener("click", function () {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.then(function () {
+    deferredInstall = null;
+    document.getElementById("installBtn").classList.remove("show");
+  });
+});
+window.addEventListener("appinstalled", function () {
+  document.getElementById("installBtn").classList.remove("show");
+});
+if (TOKEN) load(); else showSetup();
+</script>
+</body>
+</html>
