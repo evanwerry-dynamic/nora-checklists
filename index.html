@@ -163,6 +163,36 @@
   .deadline-grid label { font-size: 14px; color: #5e5480; display: block; }
   .msg { font-size: 16px; line-height: 1.5; margin: 10px 0; }
   .msg.err { color: #8a5a00; }
+
+  .page-nav { display:flex; gap:10px; margin-bottom:12px; }
+  .page-nav button { flex:1; font:inherit; font-size:18px; font-weight:900; cursor:pointer;
+    border:3px solid #e1bee7; background:#fff; color:#4a148c; border-radius:99px;
+    padding:12px; min-height:54px; }
+  .page-nav button.active { background:linear-gradient(90deg,#ab47bc,#7c4dff); color:#fff; border-color:transparent; }
+  .last-done { display:block; margin-top:8px; font-size:15px; font-weight:700; color:#5e5480; }
+  .calendar-card { background:#fff; border-radius:22px; padding:16px; margin-bottom:14px;
+    box-shadow:0 4px 16px rgba(45,27,78,.10); }
+  .cal-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .cal-head h2 { font-size:22px; margin:0; color:#4a148c; text-transform:capitalize; }
+  .cal-nav { font:inherit; font-size:20px; font-weight:900; cursor:pointer; border:2px solid #e1bee7;
+    background:#fdf4ff; color:#4a148c; border-radius:50%; width:48px; height:48px; }
+  .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .cal-dow { text-align:center; font-size:14px; font-weight:900; color:#8b7bb8; padding:4px 0; }
+  .cal-day { font:inherit; cursor:pointer; border:2px solid transparent; background:#fdf4ff;
+    border-radius:14px; min-height:56px; padding:6px 2px; color:#2d1b4e; }
+  .cal-day.empty { background:transparent; cursor:default; }
+  .cal-day.today { border-color:#7c4dff; font-weight:900; }
+  .cal-day.selected { background:#ede7f6; border-color:#ab47bc; }
+  .cal-num { display:block; font-size:17px; font-weight:800; }
+  .cal-dots { display:flex; justify-content:center; gap:3px; flex-wrap:wrap; margin-top:4px; min-height:10px; }
+  .cal-dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .cal-legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:12px; font-size:14px; font-weight:700; color:#5e5480; }
+  .cal-legend .cal-dot { vertical-align:-1px; margin-right:5px; }
+  .cal-detail { margin-top:14px; border-top:2px solid #f3e5f5; padding-top:12px; }
+  .cal-detail h3 { margin:0 0 8px; font-size:18px; color:#4a148c; text-transform:capitalize; }
+  .cal-entry { background:#fdf4ff; border-radius:14px; padding:12px 14px; margin-bottom:8px;
+    font-size:16px; line-height:1.5; }
+  .cal-empty { font-size:16px; color:#6b5b95; line-height:1.6; }
   .install-btn { display:none; width:100%; font:inherit; font-size:19px; font-weight:900;
     cursor:pointer; border:0; border-radius:18px; padding:15px; min-height:58px;
     margin-bottom:12px; background:linear-gradient(90deg,#ab47bc,#7c4dff); color:#fff;
@@ -186,9 +216,14 @@
     <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
   </div>
   <button class="install-btn" id="installBtn" type="button">📲 Installeer de app op deze telefoon</button>
+  <nav class="page-nav" aria-label="Pagina">
+    <button id="navToday" type="button" class="active">📋 Vandaag</button>
+    <button id="navCalendar" type="button">📅 Kalender</button>
+  </nav>
   <div class="toolbar">
     <button class="sound-btn" id="soundBtn" type="button">🔊 Feestmuziek: aan</button>
   </div>
+  <main id="calendarPage" hidden></main>
   <main id="lists"><div class="loading">Je checklists worden geladen… 🌈</div></main>
   <button class="parent-link" id="parentBtn" type="button">Oudermodus</button>
 </div>
@@ -244,6 +279,9 @@ var state = null;
 var openCards = {}; // all closed on open
 var soundOn = true;
 var parentPin = null;
+var currentPage = "today";
+var calCursor = null; // {year, month} month 0-11
+var calSelected = null; // yyyy-MM-dd
 
 var JOKES = [
   "Waarom kan een fiets niet zelf staan? Omdat hij te moe is van het trappen! 🚲",
@@ -393,6 +431,9 @@ function render() {
     html += '<span class="card-titles"><span class="card-title">' + esc(list.title) + "</span>";
     if (list.subtitle) html += '<span class="card-sub" style="display:block">' + esc(list.subtitle) + "</span>";
     html += '<span class="status ' + st.cls + '">' + esc(st.text) + "</span>";
+    list.sections.forEach(function (sec) {
+      html += '<span class="last-done">🕘 ' + esc(lastCompletedText(sec)) + "</span>";
+    });
     html += '</span><span class="chevron">▾</span></button>';
     html += '<div class="card-body">';
     list.sections.forEach(function (sec) {
@@ -404,6 +445,7 @@ function render() {
       if (sec.period === "repeat" && sec.completionsToday) {
         meta.push("Vandaag al " + sec.completionsToday + "× gedaan ⭐");
       }
+      meta.push(lastCompletedText(sec));
       if (meta.length) html += '<p class="section-meta">' + esc(meta.join(" · ")) + "</p>";
       sec.items.forEach(function (item, idx) {
         html += '<button class="item' + (item.checked ? " checked" : "") + '" type="button" ' +
@@ -431,6 +473,118 @@ function render() {
     html = '<div class="loading">Vandaag zijn er geen lijsten. Geniet van je dag! 🌞</div>';
   }
   document.getElementById("lists").innerHTML = html;
+  renderCalendar();
+}
+
+
+// ---------- Kalender + laatst klaar ----------
+var NL_DAYS = ["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"];
+var NL_MONTHS = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
+function parseDateKey(key) {
+  var p = String(key || "").split("-");
+  if (p.length !== 3) return null;
+  return { y: +p[0], m: +p[1] - 1, d: +p[2] };
+}
+function dateKey(y, m, d) {
+  return y + "-" + (m + 1 < 10 ? "0" : "") + (m + 1) + "-" + (d < 10 ? "0" : "") + d;
+}
+function dutchDateKey(key) {
+  var p = parseDateKey(key); if (!p) return key || "";
+  var dow = new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay();
+  return NL_DAYS[dow] + " " + p.d + " " + NL_MONTHS[p.m] + " " + p.y;
+}
+function lastCompletedText(sec) {
+  var c = sec && sec.lastCompleted;
+  if (!c || !c.date) return "Laatst klaar: nog nooit — vandaag kan de eerste keer zijn! 🌟";
+  var today = (state && state.date) || amsterdamToday();
+  var when;
+  if (c.date === today) when = "vandaag";
+  else {
+    var t = parseDateKey(today), p = parseDateKey(c.date);
+    var diff = Math.round((Date.UTC(t.y,t.m,t.d) - Date.UTC(p.y,p.m,p.d)) / 86400000);
+    when = diff === 1 ? "gisteren" : dutchDateKey(c.date);
+  }
+  return "Laatst klaar: " + when + " om " + c.time +
+    (c.late ? " · toch gelukt! 🎉" : (c.deadline ? " · op tijd" : ""));
+}
+function listColor(listId) {
+  var found = null;
+  (state.lists || []).forEach(function (l) { if (l.id === listId) found = l; });
+  return found ? found.color : "#ab47bc";
+}
+function listIcon(listId) {
+  var found = null;
+  (state.lists || []).forEach(function (l) { if (l.id === listId) found = l; });
+  return found ? found.icon : "⭐";
+}
+function completionsOn(key) {
+  if (state.calendar && state.calendar[key]) return state.calendar[key];
+  return (state.history || []).filter(function (c) { return c.date === key; });
+}
+function setPage(page) {
+  currentPage = page;
+  document.getElementById("lists").hidden = page !== "today";
+  document.getElementById("calendarPage").hidden = page !== "calendar";
+  document.getElementById("navToday").classList.toggle("active", page === "today");
+  document.getElementById("navCalendar").classList.toggle("active", page === "calendar");
+  if (page === "calendar") {
+    if (stateIsStaleDay()) { load().then(renderCalendar); }
+    else renderCalendar();
+  }
+}
+function renderCalendar() {
+  var el = document.getElementById("calendarPage");
+  if (!state) { el.innerHTML = '<div class="loading">Even laden… 🌈</div>'; return; }
+  var today = state.date || amsterdamToday();
+  var tp = parseDateKey(today);
+  if (!calCursor) calCursor = { year: tp.y, month: tp.m };
+  if (!calSelected) calSelected = today;
+  var y = calCursor.year, m = calCursor.month;
+  var firstDow = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7; // Mon=0
+  var daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  var html = '<section class="calendar-card"><div class="cal-head">' +
+    '<button class="cal-nav" type="button" data-cal-nav="-1" aria-label="Vorige maand">‹</button>' +
+    "<h2>" + NL_MONTHS[m] + " " + y + "</h2>" +
+    '<button class="cal-nav" type="button" data-cal-nav="1" aria-label="Volgende maand">›</button></div>';
+  html += '<div class="cal-grid">';
+  ["ma","di","wo","do","vr","za","zo"].forEach(function (d) {
+    html += '<div class="cal-dow">' + d + "</div>";
+  });
+  for (var i = 0; i < firstDow; i++) html += '<div class="cal-day empty"></div>';
+  for (var d = 1; d <= daysInMonth; d++) {
+    var key = dateKey(y, m, d);
+    var entries = completionsOn(key);
+    html += '<button class="cal-day' + (key === today ? " today" : "") +
+      (key === calSelected ? " selected" : "") + '" type="button" data-cal-day="' + key +
+      '" aria-label="' + esc(dutchDateKey(key)) + '"><span class="cal-num">' + d + '</span>' +
+      '<span class="cal-dots">';
+    entries.slice(0, 6).forEach(function (c) {
+      html += '<span class="cal-dot" style="background:' + esc(listColor(c.listId)) + '"></span>';
+    });
+    html += "</span></button>";
+  }
+  html += "</div>";
+  html += '<div class="cal-legend">';
+  (state.lists || []).forEach(function (l) {
+    html += '<span><span class="cal-dot" style="background:' + esc(l.color) + '"></span>' +
+      esc(l.icon) + " " + esc(l.title) + "</span>";
+  });
+  html += "</div>";
+  var sel = completionsOn(calSelected);
+  html += '<div class="cal-detail"><h3>' + esc(dutchDateKey(calSelected)) +
+    (calSelected === today ? " · vandaag" : "") + "</h3>";
+  if (!sel.length) {
+    html += '<p class="cal-empty">Op deze dag is er nog geen hele lijst afgerond. ' +
+      'Dat is helemaal oké — elke dag is een nieuwe kans! 💛</p>';
+  } else {
+    sel.forEach(function (c) {
+      html += '<div class="cal-entry">' + esc(listIcon(c.listId)) + " <strong>" +
+        esc(c.listTitle) + "</strong> · klaar om " + esc(c.time) +
+        (c.late ? " · toch gelukt! 🎉" : (c.deadline ? " · op tijd ⭐" : " ⭐")) + "</div>";
+    });
+  }
+  html += "</div></section>";
+  el.innerHTML = html;
 }
 
 function amsterdamToday() {
@@ -470,6 +624,24 @@ document.addEventListener("visibilitychange", function () {
 });
 window.addEventListener("focus", refreshIfNewDay);
 window.addEventListener("pageshow", refreshIfNewDay);
+
+document.getElementById("navToday").addEventListener("click", function () { setPage("today"); });
+document.getElementById("navCalendar").addEventListener("click", function () { setPage("calendar"); });
+document.getElementById("calendarPage").addEventListener("click", function (ev) {
+  var nav = ev.target.closest("[data-cal-nav]");
+  if (nav) {
+    var step = +nav.getAttribute("data-cal-nav");
+    var base = calCursor || parseDateKey(state.date || amsterdamToday());
+    var y = base.year !== undefined ? base.year : base.y;
+    var m = (base.month !== undefined ? base.month : base.m) + step;
+    if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; }
+    calCursor = { year: y, month: m };
+    renderCalendar();
+    return;
+  }
+  var day = ev.target.closest("[data-cal-day]");
+  if (day) { calSelected = day.getAttribute("data-cal-day"); renderCalendar(); }
+});
 
 document.getElementById("lists").addEventListener("click", function (ev) {
   var head = ev.target.closest("[data-toggle-card]");
