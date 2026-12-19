@@ -1,7 +1,7 @@
 /* Checklists van Nora — service worker.
    Caches only the app shell (same-origin files). Checklist data always
    comes live from the Apps Script backend, so it is never cached. */
-var CACHE = "nora-checklists-v1";
+var CACHE = "nora-checklists-v2-daily-reset";
 var SHELL = [
   ".",
   "index.html",

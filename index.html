@@ -433,8 +433,30 @@ function render() {
   document.getElementById("lists").innerHTML = html;
 }
 
+function amsterdamToday() {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(new Date());
+  } catch (e) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+function stateIsStaleDay() {
+  if (!state) return false;
+  var stateDate = state.date || String(state.now || "").slice(0, 10);
+  return !!stateDate && stateDate !== amsterdamToday();
+}
+// Daily reset: ticks live server-side per tab + per Amsterdam date.
+// If this page was left open (or resumed) across midnight, reload fresh
+// state so every tab shows today unticked instead of yesterday's ticks.
+function refreshIfNewDay() {
+  if (!stateIsStaleDay()) return false;
+  load();
+  return true;
+}
 function load() {
-  run("getState").then(function (s) { state = s; render(); })
+  return run("getState").then(function (s) { state = s; render(); return s; })
     .catch(function (err) {
       document.getElementById("lists").innerHTML =
         '<div class="error-box">Oeps, laden lukte niet. 😕<br>' +
@@ -442,15 +464,27 @@ function load() {
         '<br><br>Vraag papa of mama om hulp.</div>';
     });
 }
+setInterval(refreshIfNewDay, 30000);
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) refreshIfNewDay();
+});
+window.addEventListener("focus", refreshIfNewDay);
+window.addEventListener("pageshow", refreshIfNewDay);
 
 document.getElementById("lists").addEventListener("click", function (ev) {
   var head = ev.target.closest("[data-toggle-card]");
   if (head) {
     var id = head.getAttribute("data-toggle-card");
-    openCards[id] = !openCards[id];
-    render();
+    if (stateIsStaleDay()) {
+      load().then(function () { openCards[id] = !openCards[id]; render(); });
+    } else {
+      openCards[id] = !openCards[id];
+      render();
+    }
     return;
   }
+  // Never tick/confirm against yesterday's stale screen after midnight.
+  if (refreshIfNewDay()) return;
   var itemBtn = ev.target.closest("[data-toggle-item]");
   if (itemBtn) {
     var parts = itemBtn.getAttribute("data-toggle-item").split("|");
